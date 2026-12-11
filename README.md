@@ -2,9 +2,7 @@
 
 > **Beckett como Transductor: Filología de la Sustracción, Dinámica de Estados Finitos (Myhill-Nerode) y la Persistencia del Decir.**
 
-[![CI Pipeline](https://img.shields.io/badge/CI_Workflow-Pandoc_%2B_Typst-brightgreen?style=flat-square)](https://github.com/borjamoskv/para-diana/actions)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](./LICENSE)
-[![Formalism](https://img.shields.io/badge/Formalism-Kleisli_Kl(D)-0ea5e9?style=flat-square)](#architecture--transductive-model)
+[PDF workflow](./.github/workflows/deploy.yml) · [Workflow runs](https://github.com/borjamoskv/para-diana/actions/workflows/deploy.yml) · [License terms](./LICENSE)
 
 **Por Borja Fernández Angulo**  
 *Investigador en Sistemas Complejos*  
@@ -12,14 +10,22 @@
 
 ---
 
-## ⚡ Quickstart & Editorial Compilation (PDF)
+## Build the thesis PDF
 
-El repositorio incluye un motor de renderizado asíncrono basado en Pandoc y Typst para compilar el manuscrito completo en un PDF maestro con tipografía prístina, índices automáticos y formato académico doctoral:
+Run these commands from the repository root on macOS.
 
 ```bash
 brew install pandoc typst
-./compile.sh
+bash compile.sh
 ```
+
+The build combines the introduction, four chapters, conclusions and methodology appendix listed in [compile.sh](./compile.sh). It produces `Tesis_Para_Diana_Borja_FA.pdf`.
+
+## Release a reviewed PDF
+
+Run **Prepare thesis PDF** manually on `main`. The workflow builds only the thesis and uploads the PDF as an Actions artifact for three days. Anyone with read access to a public repository may be able to download its artifacts. Only run it on material cleared for public distribution.
+
+Select **Create a draft release** to prepare a draft. Check the PDF and the single attachment before publishing the draft from GitHub Releases. Pushes do not trigger this workflow.
 
 ---
 
@@ -60,7 +66,7 @@ La tesis articula la obra de Samuel Beckett no desde el nihilismo pasivo ni la d
 - `capitulos/00_guia-de-arranque.md` — Las siete preguntas fundamentales de arquitectura.
 - `beckett-nobel-1969-redencion-hermeneutica.docx` / `.md` — Dossier crítico monográfico del Nobel de 1969.
 - `teoria/` — Formalización matemática complementaria en $\mathrm{Kl}(\mathcal{D})$ y simulaciones.
-- `fuentes-primarias/` — Facsímiles y documentos de archivo de la Academia Sueca.
+- `fuentes-primarias/` — Directorio local opcional para los facsímiles de la Academia Sueca.
 - `bibliografia/00_bibliografia-anotada.md` — Veinte entradas comentadas y categorizadas.
 - `fichas/00_plantilla-ficha.md` — Plantilla de lectura con protocolo estricto anti-apócrifos.
 
@@ -81,6 +87,8 @@ Knowlson, *Damned to Fame* (biografía de referencia) · Adorno, «Intento de en
 
 ---
 
-## 🛡️ License & Security
+## License and archival sources
 
-Distributed under the **MIT License** (see [`LICENSE`](./LICENSE)). Primary archival verification rules follow the anti-apocrypha protocol in `fichas/00_plantilla-ficha.md`, `SECURITY.md`, and `CONTRIBUTING.md`.
+See the [Sovereign Dual-License v4.0](./LICENSE) for the repository’s software terms. Check permissions separately for manuscripts, archival material and third-party sources.
+
+Use the [reading template](./fichas/00_plantilla-ficha.md) to record source provenance and consult [SECURITY.md](./SECURITY.md) for reporting guidance.

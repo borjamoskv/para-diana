@@ -1,48 +1,86 @@
-name: Deploy Tesis PDF
+name: Prepare thesis PDF
 
 on:
-  push:
-    branches: [ main ]
   workflow_dispatch:
+    inputs:
+      create_draft:
+        description: Create a draft release containing the thesis PDF only
+        type: boolean
+        default: false
+        required: true
+
+permissions:
+  contents: read
 
 jobs:
-  build-and-deploy:
-    runs-on: ubuntu-latest
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /compile.sh
+            /capitulos/
+
+      - name: Install verified Pandoc and Typst binaries
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --retry 3 --proto '=https' \
+            https://github.com/jgm/pandoc/releases/download/3.8.3/pandoc-3.8.3-linux-amd64.tar.gz -o pandoc.tar.gz
+          curl --fail --silent --show-error --location --retry 3 --proto '=https' \
+            https://github.com/typst/typst/releases/download/v0.14.2/typst-x86_64-unknown-linux-musl.tar.xz -o typst.tar.xz
+          echo 'c224fab89f827d3623380ecb7c1078c163c769c849a14ac27e8d3bfbb914c9b4  pandoc.tar.gz' | sha256sum --check
+          echo 'a6044cbad2a954deb921167e257e120ac0a16b20339ec01121194ff9d394996d  typst.tar.xz' | sha256sum --check
+          tar -xzf pandoc.tar.gz pandoc-3.8.3/bin/pandoc
+          tar -xJf typst.tar.xz typst-x86_64-unknown-linux-musl/typst
+          echo "$RUNNER_TEMP/pandoc-3.8.3/bin" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/typst-x86_64-unknown-linux-musl" >> "$GITHUB_PATH"
+
+      - name: Build and verify the thesis PDF
+        shell: bash
+        run: |
+          set -euo pipefail
+          file=Tesis_Para_Diana_Borja_FA.pdf
+          test ! -e "$file" && test ! -L "$file" || exit 1
+          bash compile.sh
+          test -f "$file" && test ! -L "$file" || exit 1
+          test "$(head -c 5 "$file")" = '%PDF-'
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: thesis-${{ github.run_id }}-${{ github.run_attempt }}
+          path: Tesis_Para_Diana_Borja_FA.pdf
+          if-no-files-found: error
+          retention-days: 3
+
+  draft:
+    needs: build
+    if: github.ref == 'refs/heads/main' && inputs.create_draft
     permissions:
       contents: write
-
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
-    - uses: actions/checkout@v4
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: thesis-${{ github.run_id }}-${{ github.run_attempt }}
+          path: output
 
-    - name: Install Pandoc & Typst
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y pandoc
-        curl -sL https://github.com/typst/typst/releases/latest/download/typst-x86_64-unknown-linux-musl.tar.xz | tar -xJ
-        sudo mv typst-*/typst /usr/local/bin/
-
-    - name: Build PDF
-      run: ./compile.sh
-
-    - name: Generate Tag
-      id: tag
-      run: echo "tag=$(date +'%Y.%m.%d-%H%M')" >> $GITHUB_OUTPUT
-
-    - name: Release PDF
-      uses: softprops/action-gh-release@v2
-      with:
-        files: |
-          Tesis_Para_Diana_Borja_FA.pdf
-          FRASES_SIN_NATA_V3_LIBRO_COMPLETO.docx
-          FRASES_SIN_NATA_V3_LIBRO_COMPLETO.pdf
-        tag_name: v${{ steps.tag.outputs.tag }}
-        name: "Tesis & Manuscrito V3 v${{ steps.tag.outputs.tag }}"
-        body: |
-          Cristalización automatizada para Diana:
-          - Tesis: Beckett como Transductor (PDF)
-          - Frases Sin Nata V3 / Cibernética para un mamón (DOCX interactivo con Prólogo Abierto)
-          - Frases Sin Nata V3 / Cibernética para un mamón (PDF maquetado 172 páginas)
-        draft: false
-        prerelease: false
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Create a draft for manual review
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          file=output/Tesis_Para_Diana_Borja_FA.pdf
+          test -f "$file" && test ! -L "$file" || exit 1
+          test "$(head -c 5 "$file")" = '%PDF-'
+          gh release create "thesis-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" "$file" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft \
+            --title 'Beckett como transductor' --notes "Thesis PDF built from $GITHUB_SHA."
